@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>ACMA2 – Speech Module Test</title>
+
+  <style>
+    body { font-family: Arial, sans-serif; }
+    button { margin: 4px; }
+
+    .recording { background: red; color: white; }
+
+    #timer { font-weight: bold; margin-left: 10px; }
+
+    #wave {
+      width: 300px;
+      height: 40px;
+      background: #eee;
+      margin-top: 10px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+
+    #wave div {
+      width: 4px;
+      background: #007bff;
+      margin-right: 1px;
+    }
+
+    textarea {
+      width: 90%;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2 id="title">ACMA2 – Speech Module Test</h2>
+
+<button onclick="startSession()">Start Session</button>
+<button onclick="finalize()">Finalize</button>
+
+<hr>
+
+<p><b>Session:</b> <span id="sid">-</span></p>
+<p><b>Question:</b> <span id="qtext">-</span></p>
+
+<hr>
+
+<button id="recBtn" onclick="startRecording()">Start Recording</button>
+<button onclick="stopRecording()">Stop Recording</button>
+<span id="timer">00:00</span>
+
+<div id="wave"></div>
+
+<audio id="player" controls style="margin-top:10px; width:300px;"></audio>
+
+<textarea id="transcript" rows="4"
+  placeholder="Live speech-to-text will appear here"></textarea>
+
+<br>
+
+<button onclick="uploadAudio()">Upload Audio</button>
+<button onclick="discardCurrent()">Discard</button>
+<button onclick="postAnswer()">Post Answer & Next</button>
+<button id="nextSessionBtn" onclick="startTextSession()" style="display:none; margin-left:8px;">Next Session</button>
+
+<pre id="log"></pre>
+
+<script>
+/* ================= GLOBAL STATE ================= */
+
+let sessionId = null;
+let currentIndex = 1;
+
+let mediaRecorder = null;
+let mediaStream = null;
+let audioChunks = [];
+let isRecording = false;
+
+let seconds = 0;
+let timerInterval = null;
+let waveInterval = null;
+
+let audioCtx = null;
+let analyser = null;
+let dataArray = null;
+
+let recognition = null;
+
+let lastProcessedBuffer = null;
+let finalTranscript = "";
+
+/* A8 storage */
+let processedBuffers = [];
+
+/* ================= UTILS ================= */
+
+function log(x){
+  document.getElementById("log").innerText =
+    JSON.stringify(x, null, 2);
+}
+
+function formatTime(sec){
+  return `${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`;
+}
+
+function setRecordingUI(state){
+  const btn = document.getElementById("recBtn");
+  const title = document.getElementById("title");
+  if(state){
+    btn.classList.add("recording");
+    title.innerText = "🔴 RECORDING…";
+  } else {
+    btn.classList.remove("recording");
+    title.innerText = "ACMA2 – Speech Module Test";
+  }
+}
+
+function resetUIForNextQuestion(){
+  document.getElementById("transcript").value = "";
+  document.getElementById("timer").innerText = "00:00";
+  document.getElementById("wave").innerHTML = "";
+  document.getElementById("player").src = "";
+  finalTranscript = "";
+  audioChunks = [];
+  setRecordingUI(false);
+}
+
+/* ================= BACKEND FLOW ================= */
+
+async function startSession(){
+  const r = await fetch("/session/start",{method:"POST"});
+  const j = await r.json();
+  sessionId = j.session_id;
+  // persist session id so the text UI can pick it up
+  try{ localStorage.setItem('session_id', sessionId); }catch(e){}
+  document.getElementById("sid").innerText = sessionId;
+  await getQuestion();
+}
+
+async function getQuestion(){
+  const r = await fetch(`/session/${sessionId}/next`);
+  if(r.status === 204){
+    alert("All questions completed");
+    return;
+  }
+  const j = await r.json();
+  currentIndex = j.question_index;
+  document.getElementById("qtext").innerText = j.question_text;
+}
+
+/* ================= RECORDING ================= */
+
+async function startRecording(){
+  if(isRecording) return;
+
+  isRecording = true;
+  setRecordingUI(true);
+
+  audioChunks = [];
+  finalTranscript = "";
+  document.getElementById("transcript").value = "";
+
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, sampleRate: 16000 }
+  });
+
+  // choose a supported mimeType for MediaRecorder
+  let mime = 'audio/webm;codecs=opus';
+  if(typeof MediaRecorder !== 'undefined' && !MediaRecorder.isTypeSupported(mime)){
+    mime = 'audio/webm';
+    if(!MediaRecorder.isTypeSupported(mime)){
+      mime = '';
+    }
+  }
+  mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+
+  mediaRecorder.ondataavailable = e=>{
+    if(e.data && e.data.size > 0){
+      audioChunks.push(e.data);
+    }
+  };
+
+  mediaRecorder.onstart = ()=>{ console.log('MediaRecorder started, mimeType=', mediaRecorder.mimeType); };
+
+  mediaRecorder.onstop = async ()=>{
+    const blob = new Blob(audioChunks, { type: "audio/webm" });
+
+    const player = document.getElementById("player");
+    if(player.src) URL.revokeObjectURL(player.src);
+    player.src = URL.createObjectURL(blob);
+    player.load();
+
+    await autoSaveTranscript();
+
+    const processed = await processAudioBlob(blob);
+    processedBuffers.push(processed);
+    lastProcessedBuffer = processed;
+  };
+
+  mediaRecorder.start();
+
+  seconds = 0;
+  document.getElementById("timer").innerText = "00:00";
+  timerInterval = setInterval(()=>{
+    seconds++;
+    document.getElementById("timer").innerText = formatTime(seconds);
+  },1000);
+
+  audioCtx = new AudioContext();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 64;
+
+  const src = audioCtx.createMediaStreamSource(mediaStream);
+  src.connect(analyser);
+  dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+  waveInterval = setInterval(()=>{
+    analyser.getByteFrequencyData(dataArray);
+    const wave = document.getElementById("wave");
+    wave.innerHTML = "";
+    dataArray.forEach(v=>{
+      const bar = document.createElement("div");
+      bar.style.height = `${v/2}px`;
+      wave.appendChild(bar);
+    });
+  },120);
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(SR){
+    recognition = new SR();
+    recognition.lang = "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = true;
+
+    recognition.onstart = ()=>{ console.log('SpeechRecognition started'); };
+    recognition.onend = ()=>{ console.log('SpeechRecognition ended'); };
+    recognition.onerror = (ev)=>{ console.warn('SpeechRecognition error', ev); };
+
+    recognition.onresult = e=>{
+      let interim = "";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const t = e.results[i][0].transcript;
+        if(e.results[i].isFinal) finalTranscript += t + " ";
+        else interim += t;
+      }
+      const full = (finalTranscript + interim).trim();
+      document.getElementById("transcript").value = full;
+      console.log('SpeechRecognition result:', { interim, finalTranscript });
+    };
+
+    recognition.start();
+  }
+}
+
+function stopRecording(){
+  if(!isRecording) return;
+
+  isRecording = false;
+  setRecordingUI(false);
+
+  mediaRecorder.stop();
+  mediaStream.getTracks().forEach(t=>t.stop());
+
+  clearInterval(timerInterval);
+  clearInterval(waveInterval);
+
+  if(recognition) recognition.stop();
+}
+
+/* ================= A8 AUTOSAVE ================= */
+
+async function autoSaveTranscript(){
+  if(!sessionId) return;
+  const text = document.getElementById("transcript").value.trim();
+  if(!text) return;
+
+  const fd = new FormData();
+  fd.append("transcript", text);
+
+  await fetch(`/session/${sessionId}/transcript`,{
+    method:"POST",
+    body: fd
+  });
+}
+
+/* ================= AUDIO PROCESS ================= */
+
+async function processAudioBlob(blob){
+  const ctx = new AudioContext();
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+
+  const off = new OfflineAudioContext(
+    buf.numberOfChannels,
+    buf.length,
+    buf.sampleRate
+  );
+
+  const src = off.createBufferSource();
+  src.buffer = buf;
+
+  const hp = off.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 120;
+
+  const lp = off.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 7500;
+
+  src.connect(hp);
+  hp.connect(lp);
+  lp.connect(off.destination);
+
+  src.start();
+  return await off.startRendering();
+}
+
+async function encodeWavFromAudioBuffer(audioBuffer, targetRate=16000){
+  // resample if needed
+  if(audioBuffer.sampleRate !== targetRate){
+    const offline = new OfflineAudioContext(audioBuffer.numberOfChannels, Math.ceil(audioBuffer.duration * targetRate), targetRate);
+    const src = offline.createBufferSource();
+    src.buffer = audioBuffer;
+    src.connect(offline.destination);
+    src.start(0);
+    audioBuffer = await offline.startRendering();
+  }
+
+  const numChannels = audioBuffer.numberOfChannels;
+  const sampleRate = audioBuffer.sampleRate;
+  const samples = audioBuffer.length;
+
+  // interleave
+  let interleaved;
+  if(numChannels === 1){
+    interleaved = audioBuffer.getChannelData(0);
+  } else {
+    const ch0 = audioBuffer.getChannelData(0);
+    const ch1 = audioBuffer.getChannelData(1);
+    interleaved = new Float32Array(samples * 2);
+    let idx = 0;
+    for(let i=0;i<samples;i++){ interleaved[idx++] = ch0[i]; interleaved[idx++] = ch1[i]; }
+  }
+
+  // convert to 16-bit PCM
+  const buffer = new ArrayBuffer(44 + interleaved.length * 2);
+  const view = new DataView(buffer);
+
+  function writeString(view, offset, string){
+    for(let i=0;i<string.length;i++){ view.setUint8(offset + i, string.charCodeAt(i)); }
+  }
+
+  /* RIFF identifier */ writeString(view, 0, 'RIFF');
+  /* file length */ view.setUint32(4, 36 + interleaved.length * 2, true);
+  /* RIFF type */ writeString(view, 8, 'WAVE');
+  /* format chunk identifier */ writeString(view, 12, 'fmt ');
+  /* format chunk length */ view.setUint32(16, 16, true);
+  /* sample format (raw) */ view.setUint16(20, 1, true);
+  /* channel count */ view.setUint16(22, numChannels, true);
+  /* sample rate */ view.setUint32(24, sampleRate, true);
+  /* byte rate (sampleRate * blockAlign) */ view.setUint32(28, sampleRate * numChannels * 2, true);
+  /* block align (channel count * bytes per sample) */ view.setUint16(32, numChannels * 2, true);
+  /* bits per sample */ view.setUint16(34, 16, true);
+  /* data chunk identifier */ writeString(view, 36, 'data');
+  /* data chunk length */ view.setUint32(40, interleaved.length * 2, true);
+
+  // write PCM samples
+  let offset = 44;
+  for(let i=0;i<interleaved.length;i++){
+    let s = Math.max(-1, Math.min(1, interleaved[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    offset += 2;
+  }
+
+  return buffer;
+}
+
+/* ================= UPLOAD / NEXT ================= */
+
+async function uploadAudio(){
+  if(!sessionId) return;
+
+  // prefer the processed AudioBuffer (resampled/filtered)
+  let audioBuffer = lastProcessedBuffer;
+  if(!audioBuffer){
+    // fallback: decode the raw blob
+    const blob = new Blob(audioChunks,{type:"audio/webm"});
+    const actx = new AudioContext();
+    audioBuffer = await actx.decodeAudioData(await blob.arrayBuffer());
+  }
+
+  const wavArrayBuffer = await encodeWavFromAudioBuffer(audioBuffer, 16000);
+  const wavBlob = new Blob([wavArrayBuffer], { type: 'audio/wav' });
+
+  const fd = new FormData();
+  fd.append('file', wavBlob, `q${currentIndex}.wav`);
+
+  const r = await fetch(`/session/${sessionId}/audio`,{ method:'POST', body: fd });
+  try{ log(await r.json()); }catch(e){ log({ok: r.ok, status: r.status}); }
+}
+
+async function discardCurrent(){
+  if(!sessionId) return;
+
+  // If currently recording, stop first
+  if(isRecording) stopRecording();
+
+  // Ask backend to delete any stored files/meta for this question (best-effort)
+  try{
+    await fetch(`/session/${sessionId}/discard?index=${currentIndex}`, { method: 'DELETE' });
+  }catch(e){
+    // ignore network errors — we'll still clear client state
+  }
+
+  // Clear client-side recorded buffers and UI
+  audioChunks = [];
+  finalTranscript = "";
+  document.getElementById("transcript").value = "";
+  document.getElementById("timer").innerText = "00:00";
+  document.getElementById("wave").innerHTML = "";
+  const player = document.getElementById("player");
+  if(player.src){ URL.revokeObjectURL(player.src); }
+  player.src = "";
+  setRecordingUI(false);
+  log({discarded: currentIndex});
+}
+
+async function postAnswer(){
+  if (isRecording) {
+    stopRecording();
+    await new Promise(r => setTimeout(r, 300));
+  }
+
+  if (audioChunks.length > 0) {
+    await uploadAudio();
+  }
+
+  const fd = new FormData();
+  fd.append("answer_text", document.getElementById("transcript").value);
+
+  const r = await fetch(`/session/${sessionId}/answer`, {
+    method: "POST",
+    body: fd
+  });
+
+  const j = await r.json();
+  log(j);
+
+ resetUIForNextQuestion();
+
+if (currentIndex === 5) {
+  // Give backend time to generate LLM questions
+  await new Promise(r => setTimeout(r, 1200));
+}
+
+await getQuestion();
+}
+
+/* ================= FINALIZE ================= */
+
+async function finalize(){
+  await fetch(`/session/${sessionId}/finalize`,{method:"POST"});
+  const r = await fetch(`/session/${sessionId}/result`);
+  log(await r.json());
+
+  // Show Next Session button to start the text session
+  const btn = document.getElementById("nextSessionBtn");
+  if(btn) btn.style.display = "inline-block";
+  // auto-start text session flow after finalize
+  try{ if(btn) setTimeout(()=>startTextSession(), 500); }catch(e){ console.warn(e); }
+}
+
+async function startTextSession(){
+  if(!sessionId) return;
+
+  const fd = new FormData();
+  fd.append('session_id', sessionId);
+
+  const r = await fetch('/text/text/start', { method: 'POST', body: fd });
+  const text = await r.text();
+  let parsed;
+  try{ parsed = JSON.parse(text); }catch(e){ parsed = text; }
+
+  if(r.ok){
+    log(parsed);
+    // persist session id for the text UI and navigate
+    try{ localStorage.setItem('session_id', sessionId); }catch(e){}
+    try{ window.location.href = '/text-test'; }catch(e){ console.warn(e); }
+  } else {
+    log({error: 'Failed to start text session', status: r.status, body: parsed});
+    alert('Failed to start text session — check server logs or console.');
+  }
+}
+</script>
+
+</body>
+</html>

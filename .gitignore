@@ -1,0 +1,43 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Archives & local packaging
+*.zip
+
+# Python & Node artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+dist/
+build/
+
+# Tooling & OS
+.taste-skill/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Large ML model checkpoints (>100 MB GitHub limit)
+checkpoints/
+*.pth
+*.pt
+*.safetensors
+*.bin
+*.onnx
+
+# User data, recorded audio/video sessions & debug logs (NEVER commit!)
+**/sessions/
+**/data/users.json
+*.log
+*.wav
+*.webm
+*.mp3
+*.mp4
+.agents/
+.gsd/

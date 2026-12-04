@@ -1,0 +1,79 @@
+===========================================
+ACMA2 PROJECT SETUP & RUN INSTRUCTIONS
+===========================================
+
+PREREQUISITES:
+--------------
+1. Node.js and npm installed
+2. Conda environment 'acma2_env' created
+3. All dependencies installed
+
+===========================================
+HOW TO RUN THE APPLICATION
+===========================================
+
+STEP 1: START THE BACKEND SERVER
+---------------------------------
+Open Terminal/PowerShell #1:
+
+1. Navigate to Backend folder:
+   cd backend
+
+2. Activate conda environment:
+   conda activate acma2_env
+
+3. Start the backend server:
+   python -m uvicorn app.main:app --reload
+
+✓ Backend will run on: http://127.0.0.1:8000
+✓ API docs available at: http://127.0.0.1:8000/docs
+
+
+STEP 2: START THE FRONTEND SERVER
+----------------------------------
+Open Terminal/PowerShell #2 (separate window):
+
+1. Navigate to Frontend folder:
+   cd frontend
+
+2. Start the frontend development server:
+   npm run dev
+
+✓ Frontend will run on: http://localhost:5173 (or similar)
+
+
+===========================================
+QUICK REFERENCE COMMANDS
+===========================================
+
+Backend:
+--------
+cd Backend
+conda activate acma2_env
+python -m uvicorn app.main:app --reload
+
+Frontend:
+---------
+cd Frontend
+npm run dev
+
+===========================================
+TROUBLESHOOTING
+===========================================
+
+Issue: "uvicorn is not recognized"
+Solution: Use "python -m uvicorn" instead of just "uvicorn"
+
+Issue: "Access denied" with pip
+Solution: Use "python -m pip install --user -r requirements.txt"
+
+Issue: Frontend not connecting to backend
+Solution: Ensure backend is running on port 8000 first
+
+===========================================
+NOTES
+===========================================
+- Both servers support auto-reload (changes will refresh automatically)
+- Keep both terminal windows open while developing
+- Press CTRL+C to stop either server
+- Backend runs on port 8000, Frontend typically on port 5173

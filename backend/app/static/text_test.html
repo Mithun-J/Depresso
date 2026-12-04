@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>ACMA2 – Text Module Test</title>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    button { margin: 6px 0; }
+    .opt { display:block; margin:6px 0; padding:10px 12px; border:1px solid #ddd; background:#fff; cursor:pointer; border-radius:6px; transition: box-shadow 150ms ease, transform 120ms ease, background 120ms ease; text-align:left; }
+    .opt:hover{ transform: translateY(-1px); box-shadow: 0 4px 10px rgba(0,0,0,0.04); }
+    .opt.selected{ background: #e8f7ff; box-shadow: 0 0 18px rgba(0,150,255,0.25); border-color: #66c2ff; }
+    .opt.selected::after{ content: '✔'; float: right; color: #0077cc; font-weight:700; }
+  </style>
+</head>
+
+<body>
+
+<h2>Text Module (MCQ)</h2>
+
+<label>Speech Session ID:</label><br>
+<input id="sid" style="width:400px"><br><br>
+
+<button onclick="startText()">Start Text Session</button>
+
+<hr>
+
+<p id="qno"></p>
+<p id="qtext"></p>
+
+<div id="opts"></div>
+
+<button onclick="submitAnswer()">Save & Next</button>
+<button id="uploadBtn" onclick="exportCombined()" style="display:none;">Create Combined File</button>
+<button id="runBtn" onclick="runModels()" style="display:none;">Run Models</button>
+
+<pre id="log"></pre>
+<div id="inferenceResult" style="white-space:pre-wrap; margin-top:12px; padding:12px; border-radius:8px; background:#f7fbff; display:none; box-shadow: 0 6px 20px rgba(0,0,0,0.05); font-family:monospace;"></div>
+
+<script>
+let sessionId = null;
+let selected = null;
+
+function log(x){
+  document.getElementById("log").innerText =
+    JSON.stringify(x,null,2);
+}
+
+async function startText(){
+  sessionId = document.getElementById("sid").value.trim();
+  const fd = new FormData();
+  fd.append('session_id', sessionId);
+  const r = await fetch(`/text/text/start`, {method:"POST", body: fd});
+  const text = await r.text();
+  let j;
+  try{ j = JSON.parse(text); }catch(e){ j = text; }
+  if(!r.ok){
+    log({ error: r.status, body: j });
+    alert('Failed to start text session — see log for details');
+    return;
+  }
+  log(j);
+  loadQuestion();
+}
+
+async function loadQuestion(){
+  const r = await fetch(`/text/text/next/${sessionId}`);
+  if(!r.ok){
+    const err = await r.text();
+    log({error: r.status, body: err});
+    return;
+  }
+  const j = await r.json();
+
+  if(j.status === 'completed'){
+    alert("Text module completed");
+    const fd = new FormData(); fd.append('session_id', sessionId);
+    const fin = await fetch('/text/text/finalize', {method:'POST', body: fd});
+    log(await fin.json());
+    // show upload + run buttons
+    document.getElementById('uploadBtn').style.display = 'inline-block';
+    document.getElementById('runBtn').style.display = 'inline-block';
+    return;
+  }
+
+  document.getElementById("qno").innerText =
+    `Question ${j.question_index} / ${j.total}`;
+  document.getElementById("qtext").innerText = j.question;
+
+  const box = document.getElementById("opts");
+  box.innerHTML = "";
+  selected = null;
+
+  j.options.forEach((o, idx)=>{
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.type = 'button';
+    b.setAttribute('role','button');
+    b.setAttribute('aria-pressed','false');
+    b.innerText = o;
+    b.onclick = ()=>{
+      // mark selected visually and update aria state
+      document.querySelectorAll('.opt').forEach(x=>{ x.classList.remove('selected'); x.setAttribute('aria-pressed','false'); });
+      b.classList.add('selected');
+      b.setAttribute('aria-pressed','true');
+      selected = o;
+    };
+    box.appendChild(b);
+  });
+}
+
+async function submitAnswer(){
+  if(!selected){ alert("Select an option"); return; }
+  const fd = new FormData();
+  fd.append('session_id', sessionId);
+  fd.append('option', selected);
+
+  const r = await fetch('/text/text/answer', { method: 'POST', body: fd });
+  const j = await r.json();
+  log(j);
+  loadQuestion();
+}
+
+async function exportCombined(){
+  if(!sessionId) return;
+  const r = await fetch(`/session/${sessionId}/create_final`, { method: 'POST' });
+  if(!r.ok){ const t = await r.text(); log({error: r.status, body: t}); return; }
+  const j = await r.json();
+  log(j);
+}
+
+async function runModels(){
+  if(!sessionId) return;
+  const resultBox = document.getElementById('inferenceResult');
+  resultBox.style.display = 'none';
+  log({ status: 'running_models' });
+  const r = await fetch(`/session/${sessionId}/run_inference`, { method: 'POST' });
+  let j;
+  try{ j = await r.json(); }catch(e){ log({ error: 'invalid json', text: await r.text() }); return; }
+  log(j);
+
+  // Friendly formatted output
+  const res = j.results || {};
+  const phq = res.phq_model || {};
+  const sev = res.severity_model || {};
+
+  // derive PHQ numeric score if present
+  const phqScore = (typeof phq.score === 'number') ? phq.score : (parseFloat(phq.score) || null);
+
+  function phqRuleClass(score){
+    if(score === null || isNaN(score)) return {idx:'-', label:'Unknown', range:'-'};
+    if(score <= 4) return {idx:0, label:'None–Minimal (0–4)', range:'0–4'};
+    if(score <= 9) return {idx:1, label:'Mild (5–9)', range:'5–9'};
+    if(score <= 14) return {idx:2, label:'Moderate (10–14)', range:'10–14'};
+    if(score <= 19) return {idx:3, label:'Moderately Severe (15–19)', range:'15–19'};
+    return {idx:4, label:'Severe (20+)', range:'20+'};
+  }
+
+  const rule = phqRuleClass(phqScore);
+
+  // final fused severity prefer model severity, otherwise rule-based
+  let fusedLabel = null;
+  if(sev.severity){ fusedLabel = String(sev.severity); }
+  else fusedLabel = rule.label;
+
+  // Build human summary
+  const lines = [];
+  lines.push(`Predicted PHQ score:          ${phqScore===null?'-':phqScore}`);
+  if(phq.top_class) lines.push(`Model classifier top class:   ${phq.top_class}  → ${phq.top_label || ''}`);
+  lines.push(`Rule-based class from PHQ:    ${rule.idx}  → ${rule.label}`);
+  lines.push(`Final fused severity class:   ${typeof fusedLabel==='string'?fusedLabel:fusedLabel}`);
+  lines.push('\nSummary for this person:');
+  let summary = '';
+  if(typeof fusedLabel === 'string'){
+    if(/severe/i.test(fusedLabel)) summary = 'Overall, this person is likely suffering from severe depression.';
+    else if(/moderately severe|moderate/i.test(fusedLabel)) summary = 'Overall, this person is likely experiencing moderate depression.';
+    else if(/mild/i.test(fusedLabel)) summary = 'Overall, this person is likely experiencing mild depression.';
+    else if(/none|minimal/i.test(fusedLabel)) summary = 'Overall, this person shows minimal or no depressive symptoms.';
+    else summary = `Overall, predicted severity: ${fusedLabel}`;
+  } else {
+    summary = 'No severity information available.';
+  }
+  lines.push('  → ' + summary);
+
+  resultBox.innerText = lines.join('\n');
+  resultBox.style.display = 'block';
+}
+</script>
+
+</body>
+</html>

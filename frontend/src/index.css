@@ -1,0 +1,287 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        /* "Emerald/Teal" - Natural Serene Aesthetic */
+
+        /* Background: "Morning Mist" - Crisp Cool White with Green Tint */
+        --background: 160 30% 98%;
+
+        /* Foreground: Deep Emerald/Charcoal for high contrast */
+        --foreground: 160 40% 15%;
+
+        /* Card: Pure White for clean separation */
+        --card: 0 0% 100%;
+        --card-foreground: 160 40% 15%;
+
+        --popover: 0 0% 100%;
+        --popover-foreground: 160 40% 15%;
+
+        /* Primary: "Emerald" - Vibrant & Natural */
+        --primary: 158 64% 40%;
+        /* A rich, deep emerald green */
+        --primary-foreground: 0 0% 100%;
+
+        /* Secondary: Soft Sage */
+        --secondary: 158 30% 94%;
+        --secondary-foreground: 160 40% 15%;
+
+        --muted: 158 20% 94%;
+        --muted-foreground: 160 15% 45%;
+
+        --accent: 158 60% 90%;
+        /* Light emerald tint */
+        --accent-foreground: 160 40% 15%;
+
+        --destructive: 0 84% 60%;
+        --destructive-foreground: 0 0% 100%;
+
+        /* Borders: Cool Grey-Green */
+        --border: 160 15% 88%;
+        --input: 160 15% 88%;
+        --ring: 158 64% 40%;
+
+        --radius: 1rem;
+
+        /* Gradients: Nature Flow */
+        --gradient-warm: linear-gradient(135deg, hsl(158, 64%, 40%) 0%, hsl(140, 60%, 50%) 100%);
+        --gradient-hero: linear-gradient(135deg, hsl(0, 0%, 100%) 0%, hsl(160, 30%, 96%) 100%);
+        --gradient-card: linear-gradient(180deg, #ffffff 0%, hsl(160, 30%, 98%) 100%);
+
+        --shadow-soft: 0 4px 20px -4px hsl(158 50% 40% / 0.15);
+        --shadow-glow: 0 0 60px hsl(158 80% 50% / 0.25);
+        --shadow-card: 0 4px 24px -8px hsl(160 30% 20% / 0.08);
+    }
+
+    .dark {
+        /* "Forest/Night" Dark Mode */
+        --background: 160 30% 5%;
+        --foreground: 160 20% 95%;
+
+        --card: 160 25% 9%;
+        --card-foreground: 160 20% 95%;
+
+        --popover: 160 25% 9%;
+        --popover-foreground: 160 20% 95%;
+
+        /* Bright Emerald/Mint */
+        --primary: 158 60% 45%;
+        --primary-foreground: 160 30% 5%;
+
+        --secondary: 160 20% 20%;
+        --secondary-foreground: 160 20% 95%;
+
+        --muted: 160 20% 18%;
+        --muted-foreground: 160 15% 65%;
+
+        --accent: 158 60% 30%;
+        --accent-foreground: 160 20% 95%;
+
+        --destructive: 0 84% 60%;
+        --destructive-foreground: 0 0% 100%;
+
+        --border: 160 20% 20%;
+        --input: 160 20% 18%;
+        /* Darker Input */
+        --ring: 158 60% 45%;
+
+        --gradient-warm: linear-gradient(135deg, hsl(158, 60% 45%) 0%, hsl(140, 50%, 40%) 100%);
+        --gradient-hero: linear-gradient(135deg, hsl(160, 20%, 10%) 0%, hsl(160, 20%, 14%) 100%);
+        --gradient-card: linear-gradient(180deg, hsl(160, 20%, 16%) 0%, hsl(160, 20%, 14%) 100%);
+
+        --shadow-soft: 0 10px 40px -10px hsl(158 60% 45% / 0.2);
+        --shadow-glow: 0 0 80px hsl(158 60% 45% / 0.15);
+        --shadow-card: 0 4px 24px -8px hsl(0 0% 0% / 0.4);
+    }
+}
+
+@layer base {
+    * {
+        border-color: hsl(var(--border));
+    }
+
+    body {
+        background-color: hsl(var(--background));
+        color: hsl(var(--foreground));
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-family: 'Inter', sans-serif;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        font-family: 'Sora', sans-serif;
+    }
+}
+
+@layer components {
+    .gradient-text {
+        /* "Crystal" Gradient Text: Emerald to Darker Green */
+        background: linear-gradient(to right, hsl(var(--primary)), hsl(150, 60%, 45%), hsl(var(--foreground)));
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+    }
+
+    .card-gradient {
+        background: var(--gradient-card);
+    }
+
+    .hero-gradient {
+        background: var(--gradient-hero);
+    }
+
+    .glow-effect {
+        box-shadow: var(--shadow-glow);
+    }
+
+    .soft-shadow {
+        box-shadow: var(--shadow-soft);
+    }
+
+    .card-visual {
+        border-radius: 1.5rem;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(12px);
+        background-color: hsl(var(--card) / 0.8);
+    }
+
+    .btn-primary {
+        padding: 0.75rem 1.5rem;
+        border-radius: 9999px;
+        font-weight: 600;
+        color: white;
+        box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.4);
+        transform: scale(1);
+        transition: all 0.2s;
+        /* Emerald Crystal Gradient */
+        background: linear-gradient(to right, hsl(158, 64%, 40%), hsl(145, 60%, 45%));
+    }
+
+    .dark .btn-primary {
+        background: linear-gradient(to right, hsl(158, 60%, 45%), hsl(145, 50%, 40%));
+    }
+
+    .btn-primary:hover {
+        transform: scale(1.05);
+    }
+
+    .btn-primary:active {
+        transform: scale(0.95);
+    }
+
+    .btn-secondary {
+        padding: 0.75rem 1.5rem;
+        border-radius: 9999px;
+        font-weight: 600;
+        color: hsl(var(--foreground));
+        background-color: hsl(var(--secondary));
+        transform: scale(1);
+        transition: all 0.2s;
+    }
+
+    .btn-secondary:hover {
+        background-color: hsl(var(--secondary) / 0.8);
+        transform: scale(1.05);
+    }
+
+    .btn-secondary:active {
+        transform: scale(0.95);
+    }
+}
+
+@layer utilities {
+    .animate-float {
+        animation: float 6s ease-in-out infinite;
+    }
+
+    .animate-fade-in-up {
+        animation: fade-in-up 0.8s ease-out forwards;
+    }
+
+    .animate-pulse-slow {
+        animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes float {
+
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-10px);
+        }
+    }
+
+    @keyframes fade-in-up {
+        0% {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes rinnegan-pulse {
+        0% {
+            box-shadow: 0 0 0 0 rgba(147, 51, 234, 0.4);
+        }
+
+        70% {
+            box-shadow: 0 0 0 20px rgba(147, 51, 234, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(147, 51, 234, 0);
+        }
+    }
+
+    @keyframes rinnegan-spin {
+        0% {
+            transform: rotate(0deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+        margin-block: 12px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: hsl(var(--primary) / 0.2);
+        border-radius: 10px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: hsl(var(--primary) / 0.4);
+    }
+
+    /* Firefox */
+    .custom-scrollbar {
+        scrollbar-width: thin;
+        scrollbar-color: hsl(var(--primary) / 0.2) transparent;
+    }
+}
