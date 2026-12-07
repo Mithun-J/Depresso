@@ -43,7 +43,7 @@ SESSIONS_DIR.mkdir(exist_ok=True)
 # APP
 # ======================================================
 
-app = FastAPI(title="CareerCompass AI Backend")
+app = FastAPI(title="Depresso AI Backend")
 
 # Allow cross-origin requests from local frontend during development
 app.add_middleware(

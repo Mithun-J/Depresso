@@ -1,13 +1,13 @@
 {
-  "name": "acma2",
+  "name": "depresso",
   "version": "1.0.0",
-  "description": "",
+  "description": "Multimodal speech, vocal biomarker, and adaptive assessment platform",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
-  "author": "",
+  "author": "Mithun J",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {

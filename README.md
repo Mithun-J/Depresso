@@ -1,4 +1,4 @@
-# CareerCompass AI 🧠🎯
+# Depresso 🧠🎯
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
@@ -17,7 +17,7 @@ An AI-powered multimodal speech, vocal-biomarker, and cognitive readiness assess
 ## 📁 Repository Layout
 
 ```text
-CareerCompass-AI/
+Depresso/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py       # FastAPI application entrypoint (:8000)
