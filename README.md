@@ -1,30 +1,46 @@
 # CareerCompass AI 🧠🎯
 
-An AI-powered multimodal career & mental wellness assessment platform combining **voice/vocal biomarkers**, **speech-to-text transcripts**, and **adaptive LLM quizzes** into a clean clinical + skill readout.
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-Audio%20%2B%20NLP-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
+
+An AI-powered multimodal speech, vocal-biomarker, and cognitive readiness assessment suite—combining acoustic feature analysis, speech transcripts, and adaptive LLM evaluations inside one modern React dashboard.
 
 ---
 
 ## ✨ What's Inside
 
-- **Multimodal Speech & Vocal Analysis:** Captures microphone responses, extracts acoustic vocal features, and evaluates linguistic/mental-health signals via PyTorch audio/depression models.
-- **Adaptive Text Assessment Engine:** Generates situational questions, evaluates answers using structured LLM verification, and tracks step-by-step session progression.
-- **User Auth & Isolated Sessions:** Account signup/login powered by salted **PBKDF2-SHA256** password hashing (zero plaintext storage) with isolated per-session state JSON & audio handling.
-- **React + FastAPI Setup:** Vite + React Tailwind dashboard hooked cleanly to a FastAPI Uvicorn backend (`/docs` Swagger UI included).
+- **Multimodal Audio & Speech Analysis:** Processes live voice input, extracts acoustic vocal biomarkers, and pairs transcript sentiment/cognitive classifiers (`DistilBERT` + custom PyTorch regressors).
+- **Adaptive Text Assessment Engine:** Serves adaptive LLM MCQs, checks structured answer consistency, and tracks step-by-step progress across sessions.
+- **Hardened User Auth:** Account signup/login backed by salted **PBKDF2-SHA256** password hashing (zero plaintext storage on disk or in browser `localStorage`).
 
-## 🛠️ Stack
+## 📁 Repository Layout
 
-- **Backend (`backend/`):** FastAPI, Uvicorn, PyTorch, HuggingFace/Whisper/Vosk vocal processing, custom acoustic feature pipelines
-- **Frontend (`frontend/`):** React, Vite, Tailwind CSS
+```text
+CareerCompass-AI/
+├── backend/
+│   ├── app/
+│   │   ├── main.py       # FastAPI application entrypoint (:8000)
+│   │   ├── api/          # Auth (PBKDF2-SHA256) & text assessment routes
+│   │   └── services/     # Acoustic extraction, vocal & DistilBERT classifiers
+│   ├── src/              # Inference helpers & vocal engine
+│   └── requirements.txt
+├── frontend/
+│   ├── src/              # React + Vite + Tailwind UI (:5173)
+│   └── package.json
+└── .gitignore
+```
 
 ## 🚀 Local Setup
 
 1. **Backend (`http://127.0.0.1:8000`):**
    ```bash
    cd backend
-   conda activate acma2_env   # or your Python 3.10+ venv
+   conda activate acma2_env   # or Python 3.10+ venv
    pip install -r requirements.txt
    python -m uvicorn app.main:app --reload
    ```
+   API docs live at `http://127.0.0.1:8000/docs`.
 2. **Frontend (`http://localhost:5173`):**
    ```bash
    cd frontend
@@ -34,4 +50,4 @@ An AI-powered multimodal career & mental wellness assessment platform combining 
 
 ## 🔒 Privacy & Repo Hygiene
 
-- User database (`data/users.json`), runtime audio/transcript sessions (`sessions/`), debug logs (`*.log`), and large PyTorch weights (`checkpoints/*.pth`) are gitignored—only clean application source ships to GitHub.
+- User records (`data/users.json`), recorded audio/transcript sessions (`sessions/`), debug logs (`*.log`), and large PyTorch checkpoints (`checkpoints/*.pth`) are strictly excluded via `.gitignore`.

@@ -2973,7 +2973,7 @@ function SignIn({ onSuccess, onNavigate, darkMode, setDarkMode, bgVariant, setBg
 
       if (res.ok && data.user) {
         // Login success
-        const current = { ...data.user, password }; // password kept locally for session persistence if needed
+        const current = { ...data.user };
         localStorage.setItem('depresso_user', JSON.stringify(current));
         return onSuccess && onSuccess(current);
       } else {
@@ -3126,7 +3126,7 @@ function SignUp({ onSuccess, onNavigate, darkMode, setDarkMode, bgVariant, setBg
 
       if (res.ok && data.user) {
         // Signup success
-        const user = { ...data.user, password };
+        const user = { ...data.user };
         localStorage.setItem('depresso_user', JSON.stringify(user));
         return onSuccess && onSuccess(user);
       } else {

@@ -41,3 +41,4 @@ checkpoints/
 *.mp4
 .agents/
 .gsd/
+setup.txt
